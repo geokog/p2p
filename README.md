@@ -72,15 +72,17 @@ npx supabase link --project-ref YOUR_PROJECT_REF
 Push the schema to your database:
 
 ```bash
-npx supabase db push
+npm run db:push
 ```
+
+If the project is not linked yet (`supabase link`), open **`supabase/apply_all_migrations.sql`** in the [Supabase SQL Editor](https://supabase.com/dashboard) for your project, paste the file contents, and run it once to create all tables and functions.
 
 ### 4. Seed the Database
 
-The seed script upserts realistic test data into your Supabase tables:
+The seed script upserts realistic test data. It reads **`.env.local`** automatically (URL + service role key):
 
 ```bash
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key npx tsx scripts/seed.ts
+npm run db:seed
 ```
 
 You can find the service role key in your Supabase project settings under **API**.
@@ -203,16 +205,32 @@ See **[docs/BLUEPRINT.md](docs/BLUEPRINT.md)** for the complete architecture doc
 | `npm run build` | Build for production |
 | `npm run start` | Start the production server |
 | `npm run lint` | Run ESLint |
-| `npx tsx scripts/seed.ts` | Seed the Supabase database |
-| `npx supabase db push` | Push schema migrations to Supabase |
+| `npm run db:seed` | Seed the Supabase database (uses `.env.local`) |
+| `npm run db:push` | Push schema migrations to a linked Supabase project |
 
 ## Environment Variables
 
 | Variable | Description |
 |----------|-------------|
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anonymous/public key |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Optional. Dashboard **publishable** key; used by `utils/supabase/*` and takes precedence over the anon key when set |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy **anon** JWT; used when no publishable key is set |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service role key (seed script only — never expose in the browser) |
+| `KOGNITOS_API_KEY` | Personal Access Token for the Kognitos REST API (server-only; set in Vercel **Environment Variables**) |
+| `KOGNITOS_API_BASE_URL` | Optional. API host, e.g. `https://app.us-1.stg.kognitos.com` (defaults to US-1 staging) |
+| `KOGNITOS_ORGANIZATION_ID` | Optional. Organization id from the automation URL |
+| `KOGNITOS_WORKSPACE_ID` | Optional. Workspace id from the automation URL |
+| `KOGNITOS_AUTOMATION_ID` | Optional. Automation id from the automation URL |
+
+### Kognitos: list runs for an automation
+
+The [Kognitos Runs API](https://docs.kognitos.com/guides/api-reference/runs) exposes:
+
+`GET /api/v1/organizations/{organization_id}/workspaces/{workspace_id}/automations/{automation_id}/runs`
+
+Use header `Authorization: Bearer <KOGNITOS_API_KEY>`. Query parameters include `page_size` and `page_token` for pagination.
+
+This repo includes **`/automation-runs`**, a page that loads all runs for the automation configured above and shows run id, status, and finish time (for completed or failed runs). Add `KOGNITOS_API_KEY` to `.env.local` locally and to your Vercel project for production.
 
 ## License
 

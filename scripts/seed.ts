@@ -2,12 +2,38 @@
  * Seed script: pushes all seed data into Supabase.
  *
  * Usage:
- *   NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/seed.ts
+ *   npx tsx scripts/seed.ts
  *
+ * Loads `.env.local` when present (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
  * Uses service role key to bypass RLS.
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { existsSync, readFileSync } from "fs";
+import { resolve } from "path";
+
+function loadEnvLocal() {
+  const p = resolve(process.cwd(), ".env.local");
+  if (!existsSync(p)) return;
+  const text = readFileSync(p, "utf8");
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (key) process.env[key] = val;
+  }
+}
+
+loadEnvLocal();
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;

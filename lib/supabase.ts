@@ -1,12 +1,14 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+import { getSupabasePublicKey, getSupabaseUrl } from "@/utils/supabase/public-env";
+
+const supabaseUrl = getSupabaseUrl();
+const supabasePublicKey = getSupabasePublicKey();
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export const supabase =
-  supabaseUrl && supabaseAnonKey
-    ? createSupabaseClient(supabaseUrl, supabaseAnonKey)
+  supabaseUrl && supabasePublicKey
+    ? createSupabaseClient(supabaseUrl, supabasePublicKey)
     : null;
 
 /** Server-side only — bypasses RLS for SQL execution in API routes */
