@@ -90,6 +90,30 @@ export interface Comment {
   created_at: string;
 }
 
+/** One automation run synced from Kognitos into Supabase. */
+export interface AutomationRunRecord {
+  id: string;
+  automation_id: string;
+  resource_name: string;
+  status: string;
+  create_time: string | null;
+  update_time: string | null;
+  finished_at: string | null;
+  detail: Record<string, unknown>;
+  synced_at: string;
+}
+
+/** One execution log line from Kognitos run events, stored in Supabase. */
+export interface AutomationRunLogRecord {
+  id: string;
+  run_id: string;
+  occurred_at: string;
+  event_type: string | null;
+  description: string | null;
+  payload: Record<string, unknown>;
+  synced_at: string;
+}
+
 /** CUSTOMIZE: Expand the details payload to suit your audit needs. */
 export interface AuditEvent {
   id: string;

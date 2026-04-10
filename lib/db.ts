@@ -14,13 +14,15 @@ import type {
   AuditEvent,
   Notification,
   Rule,
+  AutomationRunRecord,
+  AutomationRunLogRecord,
 } from "./types";
 
 /** Throws if Supabase client is not configured. */
 function sb() {
   if (!supabase)
     throw new Error(
-      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY.",
     );
   return supabase;
 }
@@ -179,4 +181,35 @@ export async function markNotificationRead(id: string): Promise<void> {
     .update({ is_read: true })
     .eq("id", id);
   if (error) throw error;
+}
+
+// ── Automation (Kognitos mirror in Supabase) ───────────────────
+
+export async function getAllAutomationRuns(): Promise<AutomationRunRecord[]> {
+  const { data, error } = await sb()
+    .from("automation_runs")
+    .select("*")
+    .order("update_time", { ascending: false, nullsFirst: false });
+  if (error) throw error;
+  return data as AutomationRunRecord[];
+}
+
+export async function getRecentAutomationRunEvents(
+  limit = 500,
+): Promise<AutomationRunLogRecord[]> {
+  const { data, error } = await sb()
+    .from("automation_run_events")
+    .select("*")
+    .order("occurred_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data as AutomationRunLogRecord[];
+}
+
+export async function getAutomationRunEventsCount(): Promise<number> {
+  const { count, error } = await sb()
+    .from("automation_run_events")
+    .select("*", { count: "exact", head: true });
+  if (error) throw error;
+  return count ?? 0;
 }

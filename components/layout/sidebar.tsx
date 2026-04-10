@@ -10,6 +10,8 @@ import {
   Settings,
   Layers,
   Menu,
+  Zap,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -33,6 +35,8 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Bell,
   Settings,
   Layers,
+  Zap,
+  ScrollText,
 };
 
 const LogoIcon = ICON_MAP[DOMAIN.appLogo] ?? Layers;

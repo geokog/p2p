@@ -28,6 +28,12 @@ export {
 } from "./notifications";
 
 export {
+  listAutomationRuns,
+  listRecentAutomationRunEvents,
+  getStoredAutomationLogCount,
+} from "./automation";
+
+export {
   queryInsights,
   queryMetrics,
   getRun,

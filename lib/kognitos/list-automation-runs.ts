@@ -3,27 +3,20 @@
  * @see https://docs.kognitos.com/guides/api-reference/runs
  */
 
-import { loadEnvConfig } from "@next/env";
-
-// Ensure `.env.local` is merged into `process.env` (some dev/Turbopack paths omit it).
-loadEnvConfig(process.cwd());
+import { getKognitosHttpConfig } from "./kognitos-config";
 
 export type AutomationRunRow = {
   runId: string;
   status: string;
   /** ISO 8601 when the run reached a terminal state (completed/failed), else null */
   finishedAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
 };
-
-/** Defaults match the staging automation URL provided for this project. */
-const DEFAULT_API_BASE = "https://app.us-1.stg.kognitos.com";
-const DEFAULT_ORGANIZATION_ID = "WSnn3S9kmdEGSEl2NRAzC";
-const DEFAULT_WORKSPACE_ID = "zLUS9C5wvG6XZQLLrYMGO";
-const DEFAULT_AUTOMATION_ID = "tr11jt5jBCZsvPlEvPs7D";
 
 const MAX_PAGES = 50;
 
-type ApiRun = {
+export type KognitosApiRun = {
   name?: string;
   create_time?: string;
   createTime?: string;
@@ -33,15 +26,10 @@ type ApiRun = {
 };
 
 type ListRunsResponse = {
-  runs?: ApiRun[];
+  runs?: KognitosApiRun[];
   next_page_token?: string;
   nextPageToken?: string;
 };
-
-function env(name: string, fallback: string): string {
-  const v = process.env[name];
-  return v && v.length > 0 ? v : fallback;
-}
 
 function listRunsUrl(
   base: string,
@@ -57,7 +45,11 @@ function listRunsUrl(
   return u.toString();
 }
 
-function getStr(run: ApiRun, snake: keyof ApiRun, camel: keyof ApiRun): string | undefined {
+function getStr(
+  run: KognitosApiRun,
+  snake: keyof KognitosApiRun,
+  camel: keyof KognitosApiRun
+): string | undefined {
   const a = run[snake];
   if (typeof a === "string") return a;
   const b = run[camel];
@@ -65,7 +57,7 @@ function getStr(run: ApiRun, snake: keyof ApiRun, camel: keyof ApiRun): string |
   return undefined;
 }
 
-function deriveStatus(state: unknown): string {
+export function deriveRunStatus(state: unknown): string {
   if (!state || typeof state !== "object") return "unknown";
   const s = state as Record<string, unknown>;
   if (s.pending != null) return "pending";
@@ -77,7 +69,7 @@ function deriveStatus(state: unknown): string {
   return "unknown";
 }
 
-function runIdFromName(name: string | undefined): string {
+export function runIdFromResourceName(name: string | undefined): string {
   if (!name) return "";
   const parts = name.split("/");
   const idx = parts.lastIndexOf("runs");
@@ -85,35 +77,33 @@ function runIdFromName(name: string | undefined): string {
   return parts[parts.length - 1] ?? "";
 }
 
-function toRow(run: ApiRun): AutomationRunRow {
-  const status = deriveStatus(run.state);
-  const updateTime = getStr(run, "update_time", "updateTime");
+function toRow(run: KognitosApiRun): AutomationRunRow {
+  const status = deriveRunStatus(run.state);
+  const createTime = getStr(run, "create_time", "createTime") ?? null;
+  const updateTime = getStr(run, "update_time", "updateTime") ?? null;
   const terminal = status === "completed" || status === "failed";
   return {
-    runId: runIdFromName(run.name),
+    runId: runIdFromResourceName(run.name),
     status,
     finishedAt: terminal && updateTime ? updateTime : null,
+    createdAt: createTime,
+    updatedAt: updateTime,
   };
 }
 
 /**
- * Fetches all pages of runs for the configured automation.
+ * Raw runs from the Kognitos API (all pages).
  * @throws If KOGNITOS_API_KEY is missing or the API returns a non-OK response.
  */
-export async function listAllAutomationRuns(): Promise<AutomationRunRow[]> {
-  const apiKey = process.env.KOGNITOS_API_KEY;
+export async function fetchAllAutomationApiRuns(): Promise<KognitosApiRun[]> {
+  const { base, org, workspace, automation, apiKey } = getKognitosHttpConfig();
   if (!apiKey) {
     throw new Error(
       "Missing KOGNITOS_API_KEY. Set it in .env.local (local) or Vercel project settings."
     );
   }
 
-  const base = env("KOGNITOS_API_BASE_URL", DEFAULT_API_BASE).replace(/\/$/, "");
-  const org = env("KOGNITOS_ORGANIZATION_ID", DEFAULT_ORGANIZATION_ID);
-  const workspace = env("KOGNITOS_WORKSPACE_ID", DEFAULT_WORKSPACE_ID);
-  const automation = env("KOGNITOS_AUTOMATION_ID", DEFAULT_AUTOMATION_ID);
-
-  const collected: AutomationRunRow[] = [];
+  const collected: KognitosApiRun[] = [];
   let pageToken: string | undefined;
 
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -136,7 +126,7 @@ export async function listAllAutomationRuns(): Promise<AutomationRunRow[]> {
     const data = (await res.json()) as ListRunsResponse;
     const runs = data.runs ?? [];
     for (const run of runs) {
-      collected.push(toRow(run));
+      collected.push(run);
     }
 
     const next =
@@ -151,4 +141,13 @@ export async function listAllAutomationRuns(): Promise<AutomationRunRow[]> {
   }
 
   return collected;
+}
+
+/**
+ * Fetches all pages of runs for the configured automation.
+ * @throws If KOGNITOS_API_KEY is missing or the API returns a non-OK response.
+ */
+export async function listAllAutomationRuns(): Promise<AutomationRunRow[]> {
+  const raw = await fetchAllAutomationApiRuns();
+  return raw.map(toRow);
 }
